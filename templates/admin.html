@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Verwaltung{% endblock %}
+{% block content %}
+<h1>Verwaltung</h1>
+
+{% if gaps %}
+<section class="card alert" id="luecken">
+  <h2>Nicht erfasster Verbrauch</h2>
+  <p class="hint">Zwischen zwei Ladungen ist der Zähler gestiegen, ohne dass jemand eine Ladung erfasst hat.</p>
+  {% for gp in gaps %}
+  <form method="post" action="{{ url_for('handle_gap', gid=gp.id) }}" class="gap">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <p><strong>{{ gp.kwh|num }} kWh</strong> ({{ gp.from_reading|num }} → {{ gp.to_reading|num }}), festgestellt {{ gp.detected_at|dt }}<br>
+      <span class="muted">{{ gp.note }}</span></p>
+    <div class="row">
+      <select name="user_id" aria-label="Mieter">
+        <option value="">Mieter wählen …</option>
+        {% for u in users if u.active %}<option value="{{ u.id }}">{{ u.name }}</option>{% endfor %}
+      </select>
+      <button class="btn small" name="action" value="zuordnen">Zuordnen</button>
+      <button class="btn small secondary" name="action" value="ignorieren">Nicht zuordnen</button>
+    </div>
+  </form>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="card" id="preise">
+  <h2>Strompreis</h2>
+  {% if status.price_today is none %}<p class="flash error">Für heute ist noch kein Preis erfasst.</p>{% endif %}
+  <ul class="list">
+    {% for p in prices %}
+    <li><span>ab {{ p.valid_from[8:10] }}.{{ p.valid_from[5:7] }}.{{ p.valid_from[:4] }}</span>
+        <span><strong>CHF {{ p.chf_per_kwh|num }}</strong>/kWh
+          <form method="post" action="{{ url_for('delete_price', pid=p.id) }}" class="inline"
+                onsubmit="return confirm('Preis löschen?')">
+            <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+            <button class="link danger" aria-label="Preis löschen">✕</button></form></span></li>
+    {% endfor %}
+  </ul>
+  <form method="post" action="{{ url_for('add_price') }}" class="row wrap">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label>Gültig ab <input type="date" name="valid_from" required></label>
+    <label>CHF pro kWh <input name="price" inputmode="decimal" placeholder="0.27" required size="6"></label>
+    <button class="btn small">Preis erfassen</button>
+  </form>
+  <p class="hint">Für jede Ladung gilt der Preis vom Tag, an dem sie gestartet wurde.</p>
+</section>
+
+<section class="card" id="benutzer">
+  <h2>Mieter</h2>
+  <ul class="list">
+    {% for u in users %}
+    <li class="{{ 'muted' if not u.active }}">
+      <span>{{ u.name }}{% if u.is_admin %} <span class="tag">Verwalter</span>{% endif %}{% if not u.active %} <span class="tag">inaktiv</span>{% endif %}<br>
+        <span class="muted small">{{ u.email or 'keine E-Mail' }}</span></span>
+      <a class="btn small secondary" href="{{ url_for('edit_user', uid=u.id) }}">Bearbeiten</a>
+    </li>
+    {% endfor %}
+  </ul>
+  <details>
+    <summary>Neuen Mieter erfassen</summary>
+    <form method="post" action="{{ url_for('add_user') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label>Name <input name="name" required></label>
+      <label>E-Mail <input name="email" type="email"></label>
+      <label class="check"><input type="checkbox" name="is_admin" value="1"> Darf verwalten</label>
+      <button class="btn small">Erfassen</button>
+    </form>
+  </details>
+</section>
+
+<section class="card" id="ladungen">
+  <h2>Letzte Ladungen</h2>
+  <ul class="list">
+    {% for s in recent %}
+    <li><span>{{ s.start_at|d }} {{ s.start_at|hm }} · {{ s.user_name }}<br>
+        <span class="muted small">{{ s.start_reading|num }} → {{ s.end_reading|num if s.end_reading is not none else 'offen' }}</span></span>
+      <span>{% if s.kwh is not none %}{{ s.kwh|kwh }} kWh{% else %}<span class="muted">läuft</span>{% endif %}
+        <a class="btn small secondary" href="{{ url_for('edit_session', sid=s.id) }}">Ändern</a></span></li>
+    {% else %}
+    <li class="muted">Noch keine Ladungen.</li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="card">
+  <h2>Zähler</h2>
+  <form method="post" action="{{ url_for('set_initial') }}" class="row wrap">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label>Anfangsstand bei Inbetriebnahme <input name="reading" inputmode="decimal" value="{{ initial }}" size="10"></label>
+    <button class="btn small">Speichern</button>
+  </form>
+  <p class="hint">Damit erkennt die App schon bei der ersten Ladung, ob vorher Strom verbraucht wurde.</p>
+</section>
+
+<section class="card">
+  <h2>Monatsbericht</h2>
+  <p class="hint">Wird automatisch am 1. des Monats an alle Mieter mit E-Mail-Adresse verschickt.</p>
+  <form method="post" action="{{ url_for('send_report_now') }}" class="row wrap"
+        onsubmit="return confirm('Bericht jetzt an alle Mieter schicken?')">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="month" name="monat" value="{{ this_month }}">
+    <button class="btn small secondary">Jetzt an alle senden</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Einrichtung</h2>
+  <ul class="list checks">
+    <li><span>E-Mail-Versand (Gmail)</span><span>{{ '✅' if status.mail else '⚠️ fehlt' }}</span></li>
+    <li><span>Dropbox-Sicherung</span><span>{{ '✅' if status.dropbox else '⚠️ fehlt' }}</span></li>
+    <li><span>Zeitsteuerung (CRON_KEY)</span><span>{{ '✅' if status.cron else '⚠️ fehlt' }}</span></li>
+    <li><span>App-Adresse (APP_URL)</span><span>{{ status.app_url or '⚠️ fehlt' }}</span></li>
+    <li><span>Letzte Zeitsteuerung</span><span>{{ status.last_tick|dt if status.last_tick else 'noch nie' }}</span></li>
+    <li><span>Letzte Sicherung</span><span>{{ status.last_backup|dt if status.last_backup else 'noch nie' }}</span></li>
+  </ul>
+  <form method="post" action="{{ url_for('test_mail') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button class="btn small secondary">Testmail an mich</button>
+  </form>
+</section>
+{% endblock %}

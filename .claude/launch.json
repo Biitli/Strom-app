@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "strom-app",
+      "runtimeExecutable": "/bin/bash",
+      "runtimeArgs": ["-c", "COOKIE_SECURE=0 SECRET_KEY=dev-lokal PORT=8765 .venv/bin/python app.py"],
+      "port": 8765
+    }
+  ]
+}

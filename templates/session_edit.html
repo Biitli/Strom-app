@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Ladung ändern{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('admin') }}#ladungen">‹ Verwaltung</a></p>
+<section class="card">
+  <h2>Ladung ändern</h2>
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label>Mieter
+      <select name="user_id">
+        {% for u in users %}<option value="{{ u.id }}" {{ 'selected' if u.id == s.user_id }}>{{ u.name }}</option>{% endfor %}
+      </select></label>
+    <div class="row wrap">
+      <label>Start <input type="datetime-local" name="start_at" value="{{ s.start_at|dtinput }}" required></label>
+      <label>Anfangsstand <input name="start_reading" inputmode="decimal" value="{{ s.start_reading }}" required size="10"></label>
+    </div>
+    <div class="row wrap">
+      <label>Ende <input type="datetime-local" name="end_at" value="{{ s.end_at|dtinput }}"></label>
+      <label>Endstand <input name="end_reading" inputmode="decimal" value="{{ s.end_reading if s.end_reading is not none }}" size="10"></label>
+    </div>
+    <p class="hint">Ende und Endstand leer lassen, wenn die Ladung noch läuft.</p>
+    {% if s.start_photo or s.end_photo %}
+    <div class="photos">
+      {% if s.start_photo %}<a href="{{ url_for('photo', name=s.start_photo) }}" target="_blank"><img src="{{ url_for('photo', name=s.start_photo) }}" alt="Foto Anfangsstand"></a>{% endif %}
+      {% if s.end_photo %}<a href="{{ url_for('photo', name=s.end_photo) }}" target="_blank"><img src="{{ url_for('photo', name=s.end_photo) }}" alt="Foto Endstand"></a>{% endif %}
+    </div>
+    {% endif %}
+    <div class="row">
+      <button class="btn primary" name="action" value="save">Speichern</button>
+      <button class="btn danger" name="action" value="delete" onclick="return confirm('Ladung wirklich löschen?')">Löschen</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

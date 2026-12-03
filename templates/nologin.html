@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <h2>{% if bad_link %}Dieser Link ist ungültig{% else %}Bitte persönlichen Link verwenden{% endif %}</h2>
+  <p>Die Strom-App öffnest du über deinen persönlichen Link aus dem E-Mail.
+     {% if bad_link %}Vielleicht wurde der Link erneuert.{% endif %}
+     Falls du keinen Link (mehr) hast, melde dich bei der Verwaltung.</p>
+</section>
+{% endblock %}

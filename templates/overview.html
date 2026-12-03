@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Übersicht {{ r.title }}{% endblock %}
+{% block content %}
+<div class="month-nav">
+  <a href="{{ url_for('overview', monat=prev) }}" aria-label="Vormonat">‹</a>
+  <h1>{{ r.title }}</h1>
+  <a href="{{ url_for('overview', monat=next) }}" aria-label="Nächster Monat">›</a>
+</div>
+
+<section class="card totals">
+  <div><span class="label">Total Zähler</span><span class="value">{{ r.meter_kwh|kwh }} kWh</span></div>
+  <div><span class="label">Betrag</span><span class="value">{% if r.total_chf is not none %}CHF {{ r.total_chf|chf }}{% else %}–{% endif %}</span></div>
+</section>
+
+<section class="card">
+  <h2>Pro Mieter</h2>
+  <table class="table">
+    <thead><tr><th>Mieter</th><th class="r">Ladungen</th><th class="r">kWh</th><th class="r">CHF</th></tr></thead>
+    <tbody>
+      {% for u in r.users %}
+      <tr><td>{{ u.name }}</td><td class="r">{{ u.count }}</td><td class="r">{{ u.kwh|kwh }}</td>
+          <td class="r">{{ u.chf|chf if u.count else '–' }}</td></tr>
+      {% endfor %}
+      {% if r.gap_kwh %}
+      <tr class="warn"><td>Nicht zugeordnet</td><td class="r">{{ r.gaps|length }}</td><td class="r">{{ r.gap_kwh|kwh }}</td><td class="r">–</td></tr>
+      {% endif %}
+    </tbody>
+  </table>
+  {% if r.open_sessions %}<p class="hint">{{ r.open_sessions|length }} Ladung(en) noch nicht beendet – nicht im Total enthalten.</p>{% endif %}
+  {% if r.total_chf is none and r.total_kwh %}<p class="hint">Für einzelne Ladungen fehlt ein Strompreis.</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>Alle Ladungen</h2>
+  {% if r.sessions or r.gaps %}
+  <table class="table small">
+    <thead><tr><th>Datum</th><th>Mieter</th><th class="r">Stand</th><th class="r">kWh</th><th class="r">CHF</th></tr></thead>
+    <tbody>
+      {% for s in r.sessions %}
+      <tr>
+        <td>{{ s.start_at|d }}<br><span class="muted">{{ s.start_at|hm }}–{{ s.end_at|hm if s.end_at else '…' }}</span></td>
+        <td>{{ s.user_name }}{% if s.source == 'luecke' %} <span class="tag">nachgetragen</span>{% endif %}</td>
+        <td class="r">{{ s.start_reading|num }}<br><span class="muted">{{ s.end_reading|num if s.end_reading is not none else 'offen' }}</span></td>
+        <td class="r">{{ s.kwh|kwh if s.kwh is not none else '–' }}</td>
+        <td class="r">{{ s.chf|chf if s.kwh is not none else '–' }}
+          {% if s.start_photo or s.end_photo %}<br>
+            {% if s.start_photo %}<a href="{{ url_for('photo', name=s.start_photo) }}" target="_blank">📷</a>{% endif %}
+            {% if s.end_photo %}<a href="{{ url_for('photo', name=s.end_photo) }}" target="_blank">📷</a>{% endif %}
+          {% endif %}</td>
+      </tr>
+      {% endfor %}
+      {% for gp in r.gaps %}
+      <tr class="warn"><td>{{ gp.detected_at|d }}</td><td>Nicht zugeordnet</td>
+        <td class="r">{{ gp.from_reading|num }}<br><span class="muted">{{ gp.to_reading|num }}</span></td>
+        <td class="r">{{ gp.kwh|kwh }}</td><td class="r">–</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">Keine Ladungen in diesem Monat.</p>{% endif %}
+</section>
+
+{% if r.prices %}
+<p class="price">Strompreis:
+  {% for p in r.prices %}ab {{ p.valid_from[8:10] }}.{{ p.valid_from[5:7] }}.{{ p.valid_from[:4] }} CHF {{ p.chf_per_kwh|num }}{{ ', ' if not loop.last }}{% endfor %}
+</p>
+{% endif %}
+<p class="center"><a class="btn secondary" href="{{ url_for('export_csv', monat=r.key) }}">Als CSV/Excel herunterladen</a></p>
+{% endblock %}

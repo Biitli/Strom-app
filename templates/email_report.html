@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="de-CH"><body style="margin:0;padding:24px;background:#f5f6f2;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#1d2a24">
+<div style="max-width:560px;margin:0 auto;background:#fff;border-radius:12px;padding:24px">
+  <h1 style="font-size:20px;margin:0 0 4px">⚡ Stromverbrauch {{ r.title }}</h1>
+  <p style="margin:0 0 20px;color:#5b6b63">Aussensteckdose, separater Zähler</p>
+
+  <table style="width:100%;border-collapse:collapse;font-size:15px">
+    <tr style="color:#5b6b63;text-align:left"><th style="padding:6px 0">Mieter</th><th style="text-align:right">Ladungen</th><th style="text-align:right">kWh</th><th style="text-align:right">CHF</th></tr>
+    {% for u in r.users %}
+    <tr style="border-top:1px solid #e3e7e1"><td style="padding:8px 0">{{ u.name }}</td><td style="text-align:right">{{ u.count }}</td>
+      <td style="text-align:right">{{ u.kwh|kwh }}</td><td style="text-align:right">{{ u.chf|chf if u.count else '–' }}</td></tr>
+    {% endfor %}
+    {% if r.gap_kwh %}
+    <tr style="border-top:1px solid #e3e7e1;color:#9a5b00"><td style="padding:8px 0">Nicht zugeordnet</td><td></td>
+      <td style="text-align:right">{{ r.gap_kwh|kwh }}</td><td style="text-align:right">–</td></tr>
+    {% endif %}
+    <tr style="border-top:2px solid #1d2a24;font-weight:bold"><td style="padding:8px 0">Total Zähler</td><td></td>
+      <td style="text-align:right">{{ r.meter_kwh|kwh }}</td><td style="text-align:right">{{ r.total_chf|chf if r.total_chf is not none else '–' }}</td></tr>
+  </table>
+
+  <h2 style="font-size:16px;margin:24px 0 8px">Alle Ladungen</h2>
+  <table style="width:100%;border-collapse:collapse;font-size:13px">
+    {% for s in r.sessions %}
+    <tr style="border-top:1px solid #e3e7e1">
+      <td style="padding:5px 0">{{ s.start_at|d }} {{ s.start_at|hm }}</td><td>{{ s.user_name }}</td>
+      <td style="text-align:right">{{ s.start_reading|num }} → {{ s.end_reading|num if s.end_reading is not none else 'offen' }}</td>
+      <td style="text-align:right">{{ s.kwh|kwh if s.kwh is not none else '–' }} kWh</td></tr>
+    {% else %}
+    <tr><td style="color:#5b6b63">Keine Ladungen.</td></tr>
+    {% endfor %}
+  </table>
+
+  {% if r.prices %}<p style="font-size:13px;color:#5b6b63;margin-top:16px">Strompreis:
+    {% for p in r.prices %}ab {{ p.valid_from[8:10] }}.{{ p.valid_from[5:7] }}.{{ p.valid_from[:4] }} CHF {{ p.chf_per_kwh|num }}/kWh{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+  {% if r.open_sessions %}<p style="font-size:13px;color:#9a5b00">Hinweis: {{ r.open_sessions|length }} Ladung(en) waren beim Versand noch nicht beendet.</p>{% endif %}
+  <p style="margin-top:20px"><a href="{{ base_url }}/uebersicht?monat={{ r.key }}" style="color:#1f5f4a">Übersicht in der App öffnen</a></p>
+  <p style="font-size:12px;color:#8a978f">Die Abrechnung erfolgt separat.</p>
+</div>
+</body></html>

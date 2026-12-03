@@ -1,0 +1,42 @@
+# Render Blueprint für die Strom-App.
+# Die Datenbank (SQLite) und die Fotos liegen auf einer Disk unter /var/data.
+services:
+  - type: web
+    name: strom-app
+    runtime: python
+    region: frankfurt
+    plan: starter            # Disk braucht einen bezahlten Plan
+    buildCommand: pip install -r requirements.txt
+    startCommand: python app.py
+    healthCheckPath: /health
+    disk:
+      name: strom-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: DATA_DIR
+        value: /var/data
+      - key: SECRET_KEY
+        generateValue: true
+      - key: SETUP_KEY
+        generateValue: true
+      - key: CRON_KEY
+        generateValue: true
+      - key: APP_URL
+        sync: false
+      - key: GMAIL_USER
+        sync: false
+      - key: GMAIL_APP_PASSWORD
+        sync: false
+      - key: MAIL_FROM_NAME
+        value: Strom-App Ferienwohnung
+      - key: DROPBOX_APP_KEY
+        sync: false
+      - key: DROPBOX_APP_SECRET
+        sync: false
+      - key: DROPBOX_REFRESH_TOKEN
+        sync: false
+      - key: DROPBOX_FOLDER
+        value: /Strom-App-Sicherungen

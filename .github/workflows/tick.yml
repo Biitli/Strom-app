@@ -1,0 +1,20 @@
+# Ruft die App alle 2 Stunden auf: Erinnerungen, Monatsbericht, Dropbox-Sicherung.
+# Die App merkt sich selbst, was schon erledigt ist – mehrfaches Aufrufen schadet nicht.
+name: Zeitsteuerung
+on:
+  schedule:
+    - cron: "17 */2 * * *"
+  workflow_dispatch: {}
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: App aufrufen
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_KEY: ${{ secrets.CRON_KEY }}
+        run: |
+          curl --fail --silent --show-error --retry 3 --retry-delay 30 --max-time 120 \
+            -X POST -H "X-Cron-Key: $CRON_KEY" "$APP_URL/cron/tick"

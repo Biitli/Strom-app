@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <h2>Strom-App einrichten</h2>
+  <p>Du wirst der erste Benutzer und Verwalter.</p>
+  {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label for="key">Einrichtungs-Schlüssel (SETUP_KEY aus Render)</label>
+    <input id="key" name="key" type="password" required autocomplete="off">
+    <label for="name">Dein Name</label>
+    <input id="name" name="name" required>
+    <label for="email">Deine E-Mail</label>
+    <input id="email" name="email" type="email" required>
+    <button class="btn primary">Einrichten</button>
+  </form>
+</section>
+{% endblock %}

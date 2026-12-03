@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="hello">Hallo {{ me.name }}</p>
+
+{% if open_s %}
+  {% if open_s.user_id == me.id or me.is_admin %}
+  <section class="card status busy">
+    <div class="status-line"><span class="dot"></span>
+      {% if open_s.user_id == me.id %}Deine Ladung läuft{% else %}{{ open_s.user_name }} lädt{% endif %}
+    </div>
+    <p class="sub">seit {{ open_s.start_at|dt }} · Anfangsstand <strong>{{ open_s.start_reading|num }} kWh</strong></p>
+  </section>
+  <section class="card">
+    <h2>Ladung beenden</h2>
+    <form method="post" action="{{ url_for('end_session', sid=open_s.id) }}" enctype="multipart/form-data"
+          class="reading-form" data-start="{{ open_s.start_reading }}" data-max="{{ plausible_max }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label for="reading">Endstand Zähler (kWh)</label>
+      <input id="reading" name="reading" inputmode="decimal" autocomplete="off" required
+             placeholder="Stand ablesen" class="big">
+      <p class="hint live-kwh" hidden></p>
+      <label class="check confirm" hidden><input type="checkbox" name="confirm" value="1"> Stand stimmt</label>
+      {% include "_photo.html" %}
+      <button class="btn primary">Ladung beenden</button>
+    </form>
+  </section>
+  {% else %}
+  <section class="card status busy">
+    <div class="status-line"><span class="dot"></span>Steckdose besetzt</div>
+    <p class="sub">{{ open_s.user_name }} lädt seit {{ open_s.start_at|dt }}.</p>
+  </section>
+  {% endif %}
+{% else %}
+  <section class="card status free">
+    <div class="status-line"><span class="dot"></span>Steckdose frei</div>
+    {% if last is not none %}<p class="sub">Letzter erfasster Stand: <strong>{{ last|num }} kWh</strong></p>{% endif %}
+  </section>
+  <section class="card">
+    <h2>Ladung starten</h2>
+    <form method="post" action="{{ url_for('start_session') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label for="reading">Anfangsstand Zähler (kWh)</label>
+      <input id="reading" name="reading" inputmode="decimal" autocomplete="off" required
+             placeholder="Stand ablesen" class="big">
+      <p class="hint">Bitte den Stand ablesen, <em>bevor</em> du das Auto einsteckst.</p>
+      {% include "_photo.html" %}
+      <button class="btn primary">Ladung starten</button>
+    </form>
+  </section>
+{% endif %}
+
+<p class="price">
+  {% if price is not none %}Aktueller Strompreis: CHF {{ price|num }} pro kWh
+  {% else %}Noch kein Strompreis erfasst.{% endif %}
+</p>
+
+{% if mine %}
+<section class="card">
+  <h2>Deine letzten Ladungen</h2>
+  <ul class="list">
+    {% for s in mine %}
+    <li>
+      <span>{{ s.start_at|d }} {{ s.start_at|hm }}</span>
+      {% if s.kwh is none %}<span class="muted">läuft …</span>
+      {% else %}<span><strong>{{ s.kwh|kwh }} kWh</strong>{% if s.chf is not none %} · CHF {{ s.chf|chf }}{% endif %}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}
