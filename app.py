@@ -578,10 +578,11 @@ def register(app: Flask) -> None:  # noqa: C901 – Routen bewusst an einem Ort
     @app.post("/admin/testmail")
     @admin_required
     def test_mail():
-        ok = ctx().mail([g.user["email"]], "Strom-App: Testmail",
-                        "Der E-Mail-Versand der Strom-App funktioniert.")
-        flash("Testmail verschickt." if ok else "Testmail fehlgeschlagen. Siehe Log bei Render.",
-              None if ok else "error")
+        c = ctx()
+        ok = c.mail([g.user["email"]], "Strom-App: Testmail",
+                    "Der E-Mail-Versand der Strom-App funktioniert.")
+        flash(f"Testmail an {g.user['email']} verschickt." if ok else
+              f"Testmail fehlgeschlagen: {c.last_error}", None if ok else "error")
         return redirect(url_for("admin"))
 
     # ------------------------------------------------------------ Automatik

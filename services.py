@@ -102,6 +102,7 @@ class Ctx:
     db: sqlite3.Connection
     cfg: dict
     now: datetime
+    last_error: str = ""
 
     # -------------------------------------------------------- Daten
 
@@ -201,6 +202,7 @@ class Ctx:
     def mail(self, to: List[str], subject: str, text: str, html: Optional[str] = None) -> bool:
         to = sorted({t.strip() for t in to if t and "@" in t})
         if not to:
+            self.last_error = "Keine gültige E-Mail-Adresse beim Empfänger hinterlegt."
             return False
         msg = EmailMessage()
         msg["Subject"] = subject
@@ -216,17 +218,28 @@ class Ctx:
             name = f"{self.now.strftime('%Y%m%d-%H%M%S')}-{abs(hash(subject + text)) % 10**8}.eml"
             (outbox / name).write_bytes(bytes(msg))
             log.warning("E-Mail-Versand nicht eingerichtet, abgelegt in outbox/%s", name)
+            missing = [k for k in ("GMAIL_USER", "GMAIL_APP_PASSWORD") if not self.cfg[k]]
+            self.last_error = "Bei Render fehlt: " + ", ".join(missing) + "."
             return bool(self.cfg.get("TESTING"))
+        password = self.cfg["GMAIL_APP_PASSWORD"].replace(" ", "")
         try:
             with smtplib.SMTP("smtp.gmail.com", 587, timeout=30) as smtp:
                 smtp.starttls(context=ssl.create_default_context())
-                smtp.login(self.cfg["GMAIL_USER"], self.cfg["GMAIL_APP_PASSWORD"])
+                smtp.login(self.cfg["GMAIL_USER"].strip(), password)
                 smtp.send_message(msg)
             log.info("E-Mail «%s» an %d Empfänger verschickt", subject, len(to))
             return True
-        except Exception:  # noqa: BLE001 – Versandfehler dürfen die App nicht stoppen
+        except smtplib.SMTPAuthenticationError:
             log.exception("E-Mail-Versand fehlgeschlagen")
-            return False
+            self.last_error = ("Gmail hat die Anmeldung abgelehnt. GMAIL_USER und App-Passwort prüfen "
+                               "(App-Passwort, nicht das normale Gmail-Passwort).")
+        except (OSError, smtplib.SMTPException) as e:
+            log.exception("E-Mail-Versand fehlgeschlagen")
+            self.last_error = f"Verbindung zu Gmail fehlgeschlagen: {e.__class__.__name__}: {e}"
+        except Exception as e:  # noqa: BLE001 – Versandfehler dürfen die App nicht stoppen
+            log.exception("E-Mail-Versand fehlgeschlagen")
+            self.last_error = f"{e.__class__.__name__}: {e}"
+        return False
 
     def admin_emails(self) -> List[str]:
         return [r["email"] for r in self.db.execute(
