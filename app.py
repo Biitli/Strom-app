@@ -79,6 +79,10 @@ def create_app(test_config: Optional[dict] = None) -> Flask:
     )
     if test_config:
         app.config.update(test_config)
+    # Ein «-» in Render bedeutet «nicht gesetzt».
+    for k, v in list(app.config.items()):
+        if isinstance(v, str) and v.strip() == "-":
+            app.config[k] = ""
 
     data = Path(app.config["DATA_DIR"])
     (data / "photos").mkdir(parents=True, exist_ok=True)

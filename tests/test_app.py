@@ -229,6 +229,14 @@ def test_manifest_points_to_personal_link(app, admin):
     assert f"/u/{token}" in admin.get("/manifest.webmanifest").get_json()["start_url"]
 
 
+def test_dash_means_not_configured(tmp_path, clock):
+    a = strom.create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "CRON_KEY": "c",
+                          "DROPBOX_APP_KEY": "-", "DROPBOX_APP_SECRET": "-",
+                          "DROPBOX_REFRESH_TOKEN": "-", "NOW": clock})
+    assert a.config["DROPBOX_APP_KEY"] == ""
+    assert a.test_client().post("/cron/tick", headers={"X-Cron-Key": "c"}).get_json()["backup"] is None
+
+
 def test_parse_reading():
     assert strom.services.parse_reading("12'345,6") == 12345.6
     with pytest.raises(ValueError):
