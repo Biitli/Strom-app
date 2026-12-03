@@ -221,24 +221,37 @@ class Ctx:
             missing = [k for k in ("GMAIL_USER", "GMAIL_APP_PASSWORD") if not self.cfg[k]]
             self.last_error = "Bei Render fehlt: " + ", ".join(missing) + "."
             return bool(self.cfg.get("TESTING"))
-        password = self.cfg["GMAIL_APP_PASSWORD"].replace(" ", "")
-        try:
-            with smtplib.SMTP("smtp.gmail.com", 587, timeout=30) as smtp:
-                smtp.starttls(context=ssl.create_default_context())
-                smtp.login(self.cfg["GMAIL_USER"].strip(), password)
-                smtp.send_message(msg)
-            log.info("E-Mail «%s» an %d Empfänger verschickt", subject, len(to))
-            return True
-        except smtplib.SMTPAuthenticationError:
-            log.exception("E-Mail-Versand fehlgeschlagen")
-            self.last_error = ("Gmail hat die Anmeldung abgelehnt. GMAIL_USER und App-Passwort prüfen "
-                               "(App-Passwort, nicht das normale Gmail-Passwort).")
-        except (OSError, smtplib.SMTPException) as e:
-            log.exception("E-Mail-Versand fehlgeschlagen")
-            self.last_error = f"Verbindung zu Gmail fehlgeschlagen: {e.__class__.__name__}: {e}"
-        except Exception as e:  # noqa: BLE001 – Versandfehler dürfen die App nicht stoppen
-            log.exception("E-Mail-Versand fehlgeschlagen")
-            self.last_error = f"{e.__class__.__name__}: {e}"
+        user = self.cfg["GMAIL_USER"].strip()
+        password = self.cfg["GMAIL_APP_PASSWORD"].replace(" ", "").strip()
+        errors = []
+        # Zuerst Port 465 (SSL), sonst 587 (STARTTLS).
+        for port in (465, 587):
+            step = "Verbinden"
+            try:
+                tls = ssl.create_default_context()
+                if port == 465:
+                    smtp = smtplib.SMTP_SSL("smtp.gmail.com", port, timeout=30, context=tls)
+                else:
+                    smtp = smtplib.SMTP("smtp.gmail.com", port, timeout=30)
+                with smtp:
+                    if port == 587:
+                        step = "Verschlüsseln"
+                        smtp.starttls(context=tls)
+                    step = "Anmelden"
+                    smtp.login(user, password)
+                    step = "Senden"
+                    smtp.send_message(msg)
+                log.info("E-Mail «%s» an %d Empfänger verschickt (Port %d)", subject, len(to), port)
+                return True
+            except smtplib.SMTPAuthenticationError:
+                log.exception("Gmail-Anmeldung abgelehnt (Port %d)", port)
+                self.last_error = ("Gmail hat die Anmeldung abgelehnt. GMAIL_USER und App-Passwort prüfen "
+                                   "(App-Passwort, nicht das normale Gmail-Passwort).")
+                return False
+            except Exception as e:  # noqa: BLE001 – Versandfehler dürfen die App nicht stoppen
+                log.exception("E-Mail-Versand fehlgeschlagen (Port %d, %s)", port, step)
+                errors.append(f"Port {port} beim {step}: {e.__class__.__name__}: {e}")
+        self.last_error = "Verbindung zu Gmail fehlgeschlagen. " + " | ".join(errors)
         return False
 
     def admin_emails(self) -> List[str]:
