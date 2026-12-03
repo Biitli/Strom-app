@@ -16,5 +16,9 @@ jobs:
           APP_URL: ${{ secrets.APP_URL }}
           CRON_KEY: ${{ secrets.CRON_KEY }}
         run: |
-          curl --fail --silent --show-error --retry 3 --retry-delay 30 --max-time 120 \
-            -X POST -H "X-Cron-Key: $CRON_KEY" "$APP_URL/cron/tick"
+          URL="${APP_URL%/}/cron/tick"
+          echo "Rufe $(echo "$URL" | sed -E 's#(https?://[^/]+).*#\1#')/cron/tick auf"
+          RESP=$(curl --fail --silent --show-error --location --retry 3 --retry-delay 30 --max-time 120 \
+            -X POST -H "X-Cron-Key: $CRON_KEY" "$URL")
+          echo "Antwort: $RESP"
+          echo "$RESP" | grep -q '"reminders"' || { echo "::error::Unerwartete Antwort – APP_URL prüfen"; exit 1; }
