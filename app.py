@@ -221,8 +221,8 @@ def register(app: Flask) -> None:  # noqa: C901 – Routen bewusst an einem Ort
             "start_url": start, "scope": "/", "display": "standalone",
             "background_color": "#f5f6f2", "theme_color": "#1f5f4a", "lang": "de-CH",
             "icons": [
-                {"src": url_for("static", filename="icon-192.png"), "sizes": "192x192", "type": "image/png"},
-                {"src": url_for("static", filename="icon-512.png"), "sizes": "512x512", "type": "image/png"},
+                {"src": url_for("static", filename="icon-192.png") + "?v=2", "sizes": "192x192", "type": "image/png"},
+                {"src": url_for("static", filename="icon-512.png") + "?v=2", "sizes": "512x512", "type": "image/png"},
             ],
         }), 200, {"Content-Type": "application/manifest+json", "Cache-Control": "no-store"}
 
